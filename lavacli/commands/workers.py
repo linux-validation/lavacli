@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # vim: set ts=4
 
 # Copyright 2017 Rémi Duraffort
@@ -19,8 +18,8 @@
 
 import argparse
 import json
-import time
 import sys
+import time
 
 from lavacli.utils import safe_yaml
 

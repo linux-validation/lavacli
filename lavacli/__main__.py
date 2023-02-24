@@ -1,5 +1,4 @@
 #!/usr/bin/python3
-# -*- coding: utf-8 -*-
 # vim: set ts=4
 
 # Copyright 2017 Rémi Duraffort
@@ -21,7 +20,6 @@
 import sys
 
 from . import main
-
 
 if __name__ == "__main__":
     sys.argv[0] = "lavacli"

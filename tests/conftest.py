@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # vim: set ts=4
 
 # Copyright 2017 Rémi Duraffort
@@ -17,15 +16,16 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with lavacli.  If not, see <http://www.gnu.org/licenses/>
 
-import pytest
 import xmlrpc.client
+
+import pytest
 
 from lavacli.utils import safe_yaml
 
 
-class RecordingProxyFactory(object):
+class RecordingProxyFactory:
     def __new__(self, proxy_data):
-        class RecordingProxy(object):
+        class RecordingProxy:
             data = proxy_data
 
             def __init__(self, uri, allow_none, transport):

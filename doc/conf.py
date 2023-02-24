@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 #
 # lavacli documentation build configuration file, created by
 # sphinx-quickstart on Fri Apr 13 13:28:36 2018.
@@ -21,7 +20,6 @@
 # import sys
 # sys.path.insert(0, os.path.abspath('.'))
 import subprocess
-
 
 # -- General configuration ------------------------------------------------
 

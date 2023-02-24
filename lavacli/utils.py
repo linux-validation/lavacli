@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # vim: set ts=4
 
 # Copyright 2017 Rémi Duraffort
@@ -21,7 +20,6 @@ import re
 import xmlrpc.client
 
 from ruamel.yaml import YAML
-
 
 VERSION_LATEST = (3000, 1)
 
