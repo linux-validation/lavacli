@@ -38,7 +38,7 @@ setup(
         "Documentation": "https://docs.lavasoftware.org/lavacli/",
         "Source Code": "https://git.lavasoftware.org/lava/lavacli/",
     },
-    python_requires=">=3.4",
+    python_requires=">=3.7",
     classifiers=[
         "Development Status :: 5 - Production/Stable",
         "Environment :: Console",
@@ -56,7 +56,7 @@ setup(
     ],
     packages=["lavacli", "lavacli.commands"],
     entry_points={"console_scripts": ["lavacli = lavacli:main"]},
-    install_requires=["aiohttp", "jinja2", "pyzmq", "requests", "ruamel.yaml"],
+    install_requires=["aiohttp", "jinja2", "requests", "ruamel.yaml"],
     setup_requires=[],
     tests_require=["pytest", "pytest-runner"],
     zip_safe=True,

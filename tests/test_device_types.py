@@ -20,13 +20,11 @@ import json
 import sys
 import xmlrpc.client
 
-import pytest
-
 from lavacli import main
 
 
 def test_dt_add(setup, monkeypatch, capsys):
-    version = "2018.4"
+    version = "2019.1"
     monkeypatch.setattr(sys, "argv", ["lavacli", "device-types", "add", "mydt"])
     monkeypatch.setattr(
         xmlrpc.client.ServerProxy,
@@ -45,7 +43,7 @@ def test_dt_add(setup, monkeypatch, capsys):
 
 
 def test_dt_add_1(setup, monkeypatch, capsys):
-    version = "2018.4"
+    version = "2019.1"
     monkeypatch.setattr(
         sys,
         "argv",
@@ -81,7 +79,7 @@ def test_dt_add_1(setup, monkeypatch, capsys):
 
 
 def test_dt_aliases_add(setup, monkeypatch, capsys):
-    version = "2018.4"
+    version = "2019.1"
     monkeypatch.setattr(
         sys, "argv", ["lavacli", "device-types", "aliases", "add", "mydt", "myalias"]
     )
@@ -102,7 +100,7 @@ def test_dt_aliases_add(setup, monkeypatch, capsys):
 
 
 def test_dt_aliases_delete(setup, monkeypatch, capsys):
-    version = "2018.4"
+    version = "2019.1"
     monkeypatch.setattr(
         sys, "argv", ["lavacli", "device-types", "aliases", "delete", "mydt", "myalias"]
     )
@@ -123,7 +121,7 @@ def test_dt_aliases_delete(setup, monkeypatch, capsys):
 
 
 def test_dt_aliases_list(setup, monkeypatch, capsys):
-    version = "2018.4"
+    version = "2019.1"
     monkeypatch.setattr(
         sys, "argv", ["lavacli", "device-types", "aliases", "list", "mydt"]
     )
@@ -146,7 +144,7 @@ def test_dt_aliases_list(setup, monkeypatch, capsys):
 
 
 def test_dt_aliases_list_json(setup, monkeypatch, capsys):
-    version = "2018.4"
+    version = "2019.1"
     monkeypatch.setattr(
         sys, "argv", ["lavacli", "device-types", "aliases", "list", "mydt", "--json"]
     )
@@ -167,7 +165,7 @@ def test_dt_aliases_list_json(setup, monkeypatch, capsys):
 
 
 def test_dt_aliases_list_yaml(setup, monkeypatch, capsys):
-    version = "2018.4"
+    version = "2019.1"
     monkeypatch.setattr(
         sys, "argv", ["lavacli", "device-types", "aliases", "list", "mydt", "--yaml"]
     )
@@ -188,7 +186,7 @@ def test_dt_aliases_list_yaml(setup, monkeypatch, capsys):
 
 
 def test_dt_aliases_list_empty(setup, monkeypatch, capsys):
-    version = "2018.4"
+    version = "2019.1"
     monkeypatch.setattr(
         sys, "argv", ["lavacli", "device-types", "aliases", "list", "mydt"]
     )
@@ -237,54 +235,8 @@ def test_dt_hc_delete(setup, monkeypatch, capsys, tmpdir):
     assert capsys.readouterr()[0] == ""  # nosec
 
 
-def test_dt_hc_get_before_2018_4(setup, monkeypatch, capsys):
-    version = "2018.2"
-    monkeypatch.setattr(
-        sys, "argv", ["lavacli", "device-types", "health-check", "get", "mydt"]
-    )
-    monkeypatch.setattr(
-        xmlrpc.client.ServerProxy,
-        "data",
-        [
-            {"request": "system.version", "args": (), "ret": version},
-            {"request": None, "args": (), "ret": []},
-        ],
-    )
-    with pytest.raises(SystemExit):
-        main()
-    assert (  # nosec
-        capsys.readouterr()[1]
-        == """usage: lavacli device-types [-h] {add,aliases,list,show,template,update} ...
-lavacli device-types: error: argument sub_sub_command: invalid choice: 'health-check' (choose from 'add', 'aliases', 'list', 'show', 'template', 'update')
-"""
-    )
-
-
-def test_dt_hc_set_before_2018_4(setup, monkeypatch, capsys):
-    version = "2018.2"
-    monkeypatch.setattr(
-        sys, "argv", ["lavacli", "device-types", "health-check", "set", "mydt"]
-    )
-    monkeypatch.setattr(
-        xmlrpc.client.ServerProxy,
-        "data",
-        [
-            {"request": "system.version", "args": (), "ret": version},
-            {"request": None, "args": (), "ret": []},
-        ],
-    )
-    with pytest.raises(SystemExit):
-        main()
-    assert (  # nosec
-        capsys.readouterr()[1]
-        == """usage: lavacli device-types [-h] {add,aliases,list,show,template,update} ...
-lavacli device-types: error: argument sub_sub_command: invalid choice: 'health-check' (choose from 'add', 'aliases', 'list', 'show', 'template', 'update')
-"""
-    )
-
-
-def test_dt_hc_get_after_2018_4(setup, monkeypatch, capsys):
-    version = "2018.4"
+def test_dt_hc_get_after_2019_1(setup, monkeypatch, capsys):
+    version = "2019.1"
     monkeypatch.setattr(
         sys, "argv", ["lavacli", "device-types", "health-check", "get", "mydt"]
     )
@@ -304,8 +256,8 @@ def test_dt_hc_get_after_2018_4(setup, monkeypatch, capsys):
     assert capsys.readouterr()[0] == "definition.yaml\n"  # nosec
 
 
-def test_dt_hc_set_after_2018_4(setup, monkeypatch, capsys, tmpdir):
-    version = "2018.4"
+def test_dt_hc_set_after_2019_1(setup, monkeypatch, capsys, tmpdir):
+    version = "2019.1"
     with (tmpdir / "hc.yaml").open("w") as f_hc:
         f_hc.write("definition")
     monkeypatch.setattr(
@@ -337,7 +289,7 @@ def test_dt_hc_set_after_2018_4(setup, monkeypatch, capsys, tmpdir):
 
 
 def test_dt_list(setup, monkeypatch, capsys):
-    version = "2018.4"
+    version = "2019.1"
     monkeypatch.setattr(sys, "argv", ["lavacli", "device-types", "list"])
     monkeypatch.setattr(
         xmlrpc.client.ServerProxy,
@@ -359,7 +311,7 @@ def test_dt_list(setup, monkeypatch, capsys):
 
 
 def test_dt_list_all(setup, monkeypatch, capsys):
-    version = "2018.4"
+    version = "2019.1"
     monkeypatch.setattr(sys, "argv", ["lavacli", "device-types", "list", "--all"])
     monkeypatch.setattr(
         xmlrpc.client.ServerProxy,
@@ -381,7 +333,7 @@ def test_dt_list_all(setup, monkeypatch, capsys):
 
 
 def test_dt_list_json(setup, monkeypatch, capsys):
-    version = "2018.4"
+    version = "2019.1"
     monkeypatch.setattr(sys, "argv", ["lavacli", "device-types", "list", "--json"])
     monkeypatch.setattr(
         xmlrpc.client.ServerProxy,
@@ -406,7 +358,7 @@ def test_dt_list_json(setup, monkeypatch, capsys):
 
 
 def test_dt_list_yaml(setup, monkeypatch, capsys):
-    version = "2018.4"
+    version = "2019.1"
     monkeypatch.setattr(sys, "argv", ["lavacli", "device-types", "list", "--yaml"])
     monkeypatch.setattr(
         xmlrpc.client.ServerProxy,
@@ -433,7 +385,7 @@ def test_dt_list_yaml(setup, monkeypatch, capsys):
 
 
 def test_dt_show(setup, monkeypatch, capsys):
-    version = "2018.4"
+    version = "2019.1"
     monkeypatch.setattr(sys, "argv", ["lavacli", "device-types", "show", "qemu"])
     monkeypatch.setattr(
         xmlrpc.client.ServerProxy,
@@ -470,7 +422,7 @@ devices         : ['qemu01', 'qemu02']
 
 
 def test_dt_show_json(setup, monkeypatch, capsys):
-    version = "2018.4"
+    version = "2019.1"
     monkeypatch.setattr(
         sys, "argv", ["lavacli", "device-types", "show", "qemu", "--json"]
     )
@@ -507,7 +459,7 @@ def test_dt_show_json(setup, monkeypatch, capsys):
 
 
 def test_dt_show_yaml(setup, monkeypatch, capsys):
-    version = "2018.4"
+    version = "2019.1"
     monkeypatch.setattr(
         sys, "argv", ["lavacli", "device-types", "show", "qemu", "--yaml"]
     )
@@ -575,7 +527,7 @@ def test_dt_template_delete(setup, monkeypatch, capsys, tmpdir):
 
 
 def test_dt_template_get(setup, monkeypatch, capsys):
-    version = "2018.4"
+    version = "2019.1"
     monkeypatch.setattr(
         sys, "argv", ["lavacli", "device-types", "template", "get", "bbb"]
     )
@@ -596,7 +548,7 @@ def test_dt_template_get(setup, monkeypatch, capsys):
 
 
 def test_dt_template_set(setup, monkeypatch, capsys, tmpdir):
-    version = "2018.4"
+    version = "2019.1"
     with (tmpdir / "template.jinja2").open("w") as f_hc:
         f_hc.write("template definition")
     monkeypatch.setattr(
@@ -628,7 +580,7 @@ def test_dt_template_set(setup, monkeypatch, capsys, tmpdir):
 
 
 def test_dt_update(setup, monkeypatch, capsys):
-    version = "2018.4"
+    version = "2019.1"
     monkeypatch.setattr(
         sys,
         "argv",
@@ -651,7 +603,7 @@ def test_dt_update(setup, monkeypatch, capsys):
 
 
 def test_dt_update_1(setup, monkeypatch, capsys):
-    version = "2018.4"
+    version = "2019.1"
     monkeypatch.setattr(
         sys, "argv", ["lavacli", "device-types", "update", "bbb", "--hide"]
     )
@@ -672,7 +624,7 @@ def test_dt_update_1(setup, monkeypatch, capsys):
 
 
 def test_dt_update_2(setup, monkeypatch, capsys):
-    version = "2018.4"
+    version = "2019.1"
     monkeypatch.setattr(
         sys,
         "argv",
@@ -703,7 +655,7 @@ def test_dt_update_2(setup, monkeypatch, capsys):
 
 
 def test_dt_update_3(setup, monkeypatch, capsys):
-    version = "2018.4"
+    version = "2019.1"
     monkeypatch.setattr(
         sys,
         "argv",
