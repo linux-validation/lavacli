@@ -16,6 +16,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with lavacli.  If not, see <http://www.gnu.org/licenses/>
 
+import argparse
 import json
 import sys
 
@@ -30,6 +31,19 @@ def configure_parser(parser, _):
     tags_add = sub.add_parser("add", help="add a tag")
     tags_add.add_argument("tag", help="tag name")
     tags_add.add_argument("--description", default=None, help="tag description")
+
+    # "add_list"
+    tags_add_list = sub.add_parser(
+        "add_list",
+        help=(
+            "Add all tags listed in a file that don't exist yet. The format of "
+            "input file must follow the format of the json or yaml output of "
+            "`tags list`. Descriptions of existing tags will not be updated."
+        ),
+    )
+    tags_add_list.add_argument(
+        "filename", type=argparse.FileType("r"), help="tags config file"
+    )
 
     # "delete"
     tags_delete = sub.add_parser("delete", help="delete a tag")
@@ -84,6 +98,30 @@ def handle_add(proxy, options):
     return 0
 
 
+def handle_add_list(proxy, options):
+    existing_tags = proxy.scheduler.tags.list()
+    existing_tags = {d["name"]: d["description"] for d in existing_tags}
+
+    # Always use the yaml loader, as json is a subset of yaml.
+    config = yaml.safe_load(options.filename.read())
+
+    for tag_config in config:
+        tag = tag_config["name"]
+        description = tag_config["description"]
+        existing_description = existing_tags.get(tag)
+        if existing_description is not None:
+            if description != existing_description:
+                print(
+                    'WARNING: Tag "{}" already exists but with a different '
+                    "description.\n"
+                    '    Current: "{}"\n'
+                    '        New: "{}"'.format(tag, existing_description, description)
+                )
+        else:
+            proxy.scheduler.tags.add(tag, description)
+    return 0
+
+
 def handle_delete(proxy, options):
     proxy.scheduler.tags.delete(options.tag)
     return 0
@@ -126,5 +164,6 @@ def handle(proxy, options, _):
         "delete": handle_delete,
         "list": handle_list,
         "show": handle_show,
+        "add_list": handle_add_list,
     }
     return handlers[options.sub_sub_command](proxy, options)
