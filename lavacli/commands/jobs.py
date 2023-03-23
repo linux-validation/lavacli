@@ -45,6 +45,12 @@ def configure_log_options(parser):
     parser.add_argument(
         "--raw", default=False, action="store_true", help="print raw logs"
     )
+    parser.add_argument(
+        "--test-results-only",
+        default=False,
+        action="store_true",
+        help="display test results only",
+    )
     parser.add_argument("--start", default=0, type=int, help="start at the given line")
     parser.add_argument("--end", default=None, type=int, help="end at the given line")
 
@@ -423,6 +429,28 @@ def print_logs(logs, options):
                 line,
                 sys.stdout,
             )
+    elif options.test_results_only:
+        markers = ["/", "-", "\\", "|"]
+        m = 0
+        for line in logs:
+            if line["lvl"] == "results":
+                timestamp = line["dt"].split(".")[0]
+                name = line["msg"]["definition"] + "/" + line["msg"]["case"]
+                result = line["msg"]["result"]
+                color = "target" if result == "pass" else "error"
+                print("\r", end="")
+                print(
+                    COLORS["dt"]
+                    + timestamp
+                    + COLORS["end"]
+                    + " "
+                    + COLORS[color]
+                    + f"{name}: {result}"
+                    + COLORS["end"]
+                )
+            else:
+                print("\r" + markers[m], end="")
+                m = (m + 1) % len(markers)
     else:
         for line in logs:
             timestamp = line["dt"].split(".")[0]
