@@ -412,9 +412,9 @@ else:
     }
 
 
-def print_logs(logs, raw, filters):
-    filters = [] if filters is None else filters.split(",")
-    if raw:
+def print_logs(logs, options):
+    filters = [] if options.filters is None else options.filters.split(",")
+    if options.raw:
         for line in logs:
             if filters and not line["lvl"] in filters:
                 continue
@@ -468,7 +468,7 @@ def handle_logs(proxy, options, config):
                 proxy, config["version"], options.job_id, lines, options.end
             )
             if logs:
-                print_logs(logs, options.raw, options.filters)
+                print_logs(logs, options)
                 lines += len(logs)
             # Loop only if the job is not finished
             if (
@@ -498,8 +498,7 @@ def handle_logs(proxy, options, config):
                         % details["failure_comment"],
                     }
                 ],
-                options.raw,
-                options.filters,
+                options,
             )
     return 0
 
@@ -545,8 +544,7 @@ def handle_resubmit(proxy, options, config):
                     "msg": "[lavacli] Job %s submitted" % job_id,
                 }
             ],
-            options.raw,
-            options.filters,
+            options,
         )
 
         follow_logs(job_id, proxy, options, config)
@@ -566,8 +564,7 @@ def follow_logs(job_id, proxy, options, config):
                         "msg": "[lavacli] Seeing %s logs" % job,
                     }
                 ],
-                options.raw,
-                options.filters,
+                options,
             )
             options.job_id = job
             handle_logs(proxy, options, config)
@@ -586,8 +583,7 @@ def handle_run(proxy, options, config):
                 "msg": "[lavacli] Job %s submitted" % job_id,
             }
         ],
-        options.raw,
-        options.filters,
+        options,
     )
 
     # Add the job_id to options for handle_logs
@@ -602,8 +598,7 @@ def handle_run(proxy, options, config):
                         "msg": "[lavacli] Seeing %s logs" % job,
                     }
                 ],
-                options.raw,
-                options.filters,
+                options,
             )
             options.job_id = job
             handle_logs(proxy, options, config)
