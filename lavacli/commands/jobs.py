@@ -253,7 +253,7 @@ def configure_parser(parser, version):
         default=True,
         dest="no_follow",
         action="store_false",
-        help="resubmit and poll for the logs",
+        help="submit and poll for the logs",
     )
     configure_log_options(jobs_submit)
 
