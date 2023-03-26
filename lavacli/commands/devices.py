@@ -211,6 +211,20 @@ def configure_parser(parser, version):
         "--private", dest="public", action="store_false", help="make the device private"
     )
 
+    health = devices_update.add_argument_group("health check")
+    health.add_argument(
+        "--hc-disabled",
+        default=None,
+        action="store_true",
+        help="disable health checks",
+    )
+    health.add_argument(
+        "--hc-active",
+        dest="hc_disabled",
+        action="store_false",
+        help="activate health checks",
+    )
+
 
 def help_string():
     return "manage devices"
@@ -361,6 +375,8 @@ def handle_show(proxy, options, config):
         print("worker      : %s" % device["worker"])
         print("current job : %s" % device["current_job"])
         print("tags        : %s" % device["tags"])
+        if config["version"] >= (2023, 3):
+            print("hc_disabled : %s" % device["hc_disabled"])
     return 0
 
 
@@ -383,15 +399,27 @@ def handle_tags(proxy, options, _):
 
 
 def handle_update(proxy, options, config):
-    proxy.scheduler.devices.update(
-        options.name,
-        options.worker,
-        options.user,
-        options.group,
-        options.public,
-        options.health,
-        options.description,
-    )
+    if config["version"] >= (2023, 3):
+        proxy.scheduler.devices.update(
+            options.name,
+            options.worker,
+            options.user,
+            options.group,
+            options.public,
+            options.health,
+            options.hc_disabled,
+            options.description,
+        )
+    else:
+        proxy.scheduler.devices.update(
+            options.name,
+            options.worker,
+            options.user,
+            options.group,
+            options.public,
+            options.health,
+            options.description,
+        )
     return 0
 
 
