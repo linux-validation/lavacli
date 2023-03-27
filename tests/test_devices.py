@@ -17,6 +17,7 @@
 # along with lavacli.  If not, see <http://www.gnu.org/licenses/>
 
 import json
+import pytest
 import sys
 import time
 import xmlrpc.client
@@ -769,8 +770,64 @@ def test_devices_maintenance_without_current_job(setup, monkeypatch, capsys):
     assert capsys.readouterr()[0] == ""  # nosec
 
 
-def test_devices_show(setup, monkeypatch, capsys):
-    version = "2019.1"
+@pytest.mark.parametrize(
+    "version, args, expected",
+    [
+        (
+            "2019.1",
+            ("qemu01",),
+            """name        : qemu01
+device-type : qemu
+state       : Idle
+health      : Good
+user        : None
+group       : group01
+health job  : True
+description : None
+public      : True
+pipeline    : True
+device-dict : True
+worker      : worker01
+current job : None
+tags        : ['a', 'b']
+""",
+        ),
+        (
+            "2022.1",
+            ("qemu01",),
+            """name        : qemu01
+device-type : qemu
+state       : Idle
+health      : Good
+health job  : True
+description : None
+pipeline    : True
+device-dict : True
+worker      : worker01
+current job : None
+tags        : ['a', 'b']
+""",
+        ),
+        (
+            "2023.3",
+            ("qemu01",),
+            """name        : qemu01
+device-type : qemu
+state       : Idle
+health      : Good
+health job  : True
+description : None
+pipeline    : True
+device-dict : True
+worker      : worker01
+current job : None
+tags        : ['a', 'b']
+hc_disabled : False
+""",
+        ),
+    ],
+)
+def test_devices_show(setup, monkeypatch, capsys, version, args, expected):
     monkeypatch.setattr(sys, "argv", ["lavacli", "devices", "show", "qemu01"])
     monkeypatch.setattr(
         xmlrpc.client.ServerProxy,
@@ -795,29 +852,13 @@ def test_devices_show(setup, monkeypatch, capsys):
                     "group": "group01",
                     "current_job": None,
                     "tags": ["a", "b"],
+                    "hc_disabled": False,
                 },
             },
         ],
     )
     assert main() == 0  # nosec
-    assert (  # nosec
-        capsys.readouterr()[0]
-        == """name        : qemu01
-device-type : qemu
-state       : Idle
-health      : Good
-user        : None
-group       : group01
-health job  : True
-description : None
-public      : True
-pipeline    : True
-device-dict : True
-worker      : worker01
-current job : None
-tags        : ['a', 'b']
-"""
-    )
+    assert capsys.readouterr()[0] == expected  # nosec
 
 
 def test_devices_show_json(setup, monkeypatch, capsys):
@@ -1023,8 +1064,14 @@ def test_devices_tags_list_yaml(setup, monkeypatch, capsys):
     assert capsys.readouterr()[0] == "[hdd, virt]\n"  # nosec
 
 
-def test_devices_update(setup, monkeypatch, capsys):
-    version = "2019.1"
+@pytest.mark.parametrize(
+    "version, args",
+    [
+        ("2019.1", ("qemu01", "worker01", None, None, None, "UNKNOWN", None)),
+        ("2023.3", ("qemu01", "worker01", None, None, None, "UNKNOWN", None, None)),
+    ],
+)
+def test_devices_update(setup, monkeypatch, capsys, version, args):
     monkeypatch.setattr(
         sys,
         "argv",
@@ -1046,7 +1093,7 @@ def test_devices_update(setup, monkeypatch, capsys):
             {"request": "system.version", "args": (), "ret": version},
             {
                 "request": "scheduler.devices.update",
-                "args": ("qemu01", "worker01", None, None, None, "UNKNOWN", None),
+                "args": args,
                 "ret": None,
             },
         ],
