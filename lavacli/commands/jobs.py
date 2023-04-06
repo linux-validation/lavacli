@@ -45,6 +45,12 @@ def configure_log_options(parser):
     parser.add_argument(
         "--raw", default=False, action="store_true", help="print raw logs"
     )
+    parser.add_argument(
+        "--test-results-only",
+        default=False,
+        action="store_true",
+        help="display test results only",
+    )
     parser.add_argument("--start", default=0, type=int, help="start at the given line")
     parser.add_argument("--end", default=None, type=int, help="end at the given line")
 
@@ -190,30 +196,12 @@ def configure_parser(parser, version):
         "definition", type=argparse.FileType("r"), help="job definition"
     )
     jobs_run.add_argument(
-        "--filters",
-        default=None,
-        type=str,
-        help="comma separated list of levels to show",
-    )
-    jobs_run.add_argument(
         "--no-follow",
         default=False,
         action="store_true",
         help="do not keep polling until the end of the job",
     )
-    jobs_run.add_argument(
-        "--polling",
-        default=5,
-        type=int,
-        help="polling interval in seconds [default=5s]",
-    )
-    jobs_run.add_argument(
-        "--raw", default=False, action="store_true", help="print raw logs"
-    )
-    jobs_run.add_argument(
-        "--start", default=0, type=int, help="start at the given line"
-    )
-    jobs_run.add_argument("--end", default=None, type=int, help="end at the given line")
+    configure_log_options(jobs_run)
 
     # "show"
     jobs_show = sub.add_parser("show", help="job details")
@@ -253,7 +241,7 @@ def configure_parser(parser, version):
         default=True,
         dest="no_follow",
         action="store_false",
-        help="resubmit and poll for the logs",
+        help="submit and poll for the logs",
     )
     configure_log_options(jobs_submit)
 
@@ -430,9 +418,9 @@ else:
     }
 
 
-def print_logs(logs, raw, filters):
-    filters = [] if filters is None else filters.split(",")
-    if raw:
+def print_logs(logs, options):
+    filters = [] if options.filters is None else options.filters.split(",")
+    if options.raw:
         for line in logs:
             if filters and not line["lvl"] in filters:
                 continue
@@ -441,6 +429,28 @@ def print_logs(logs, raw, filters):
                 line,
                 sys.stdout,
             )
+    elif options.test_results_only:
+        markers = ["/", "-", "\\", "|"]
+        m = 0
+        for line in logs:
+            if line["lvl"] == "results":
+                timestamp = line["dt"].split(".")[0]
+                name = line["msg"]["definition"] + "/" + line["msg"]["case"]
+                result = line["msg"]["result"]
+                color = "target" if result == "pass" else "error"
+                print("\r", end="")
+                print(
+                    COLORS["dt"]
+                    + timestamp
+                    + COLORS["end"]
+                    + " "
+                    + COLORS[color]
+                    + f"{name}: {result}"
+                    + COLORS["end"]
+                )
+            else:
+                print("\r" + markers[m], end="")
+                m = (m + 1) % len(markers)
     else:
         for line in logs:
             timestamp = line["dt"].split(".")[0]
@@ -486,7 +496,7 @@ def handle_logs(proxy, options, config):
                 proxy, config["version"], options.job_id, lines, options.end
             )
             if logs:
-                print_logs(logs, options.raw, options.filters)
+                print_logs(logs, options)
                 lines += len(logs)
             # Loop only if the job is not finished
             if (
@@ -516,8 +526,7 @@ def handle_logs(proxy, options, config):
                         % details["failure_comment"],
                     }
                 ],
-                options.raw,
-                options.filters,
+                options,
             )
     return 0
 
@@ -563,8 +572,7 @@ def handle_resubmit(proxy, options, config):
                     "msg": "[lavacli] Job %s submitted" % job_id,
                 }
             ],
-            options.raw,
-            options.filters,
+            options,
         )
 
         follow_logs(job_id, proxy, options, config)
@@ -584,8 +592,7 @@ def follow_logs(job_id, proxy, options, config):
                         "msg": "[lavacli] Seeing %s logs" % job,
                     }
                 ],
-                options.raw,
-                options.filters,
+                options,
             )
             options.job_id = job
             handle_logs(proxy, options, config)
@@ -604,8 +611,7 @@ def handle_run(proxy, options, config):
                 "msg": "[lavacli] Job %s submitted" % job_id,
             }
         ],
-        options.raw,
-        options.filters,
+        options,
     )
 
     # Add the job_id to options for handle_logs
@@ -620,8 +626,7 @@ def handle_run(proxy, options, config):
                         "msg": "[lavacli] Seeing %s logs" % job,
                     }
                 ],
-                options.raw,
-                options.filters,
+                options,
             )
             options.job_id = job
             handle_logs(proxy, options, config)
