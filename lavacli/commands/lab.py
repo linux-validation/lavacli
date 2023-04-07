@@ -65,6 +65,7 @@ class Device(Base):
     worker: str
     description: str = None
     tags: Set[str] = field(default_factory=set)
+    # TODO: add permissions
 
     def __post_init__(self):
         self.tags = set(self.tags)
@@ -72,8 +73,10 @@ class Device(Base):
     def diff(self, data: Dict[str, Any]) -> List[str]:
         data = data.copy()
         data["tags"] = set(data["tags"])
-        if data["description"] in ["", None]:
-            data["description"] = self.description
+        if data["description"] is None:
+            data["description"] = ""
+        if self.description is None:
+            self.description = ""
         return super().diff(data)
 
     def dump(self):
@@ -117,6 +120,7 @@ class DeviceType(Base):
     health_frequency: int = 24
     aliases: Set[str] = field(default_factory=set)
     display: bool = True
+    # TODO: add permissions
 
     def __post_init__(self):
         self.aliases = set(self.aliases)
@@ -124,8 +128,10 @@ class DeviceType(Base):
     def diff(self, data: Dict[str, Any]) -> List[str]:
         data = data.copy()
         data["aliases"] = set(data["aliases"])
-        if data["description"] in ["", None]:
-            data["description"] = self.description
+        if data["description"] is None:
+            data["description"] = ""
+        if self.description is None:
+            self.description = ""
         return super().diff(data)
 
     def dump(self):
@@ -171,6 +177,89 @@ class DeviceType(Base):
         )
 
 
+@dataclass(frozen=True, order=True)
+class Permission:
+    app: str
+    model: str
+    codename: str
+
+    @classmethod
+    def from_str(cls, s):
+        app, model, codename = s.split(".")
+        return cls(app=app, model=model, codename=codename)
+
+    def dump(self):
+        return str(self)
+
+    def __repr__(self):
+        return f"{self.app}.{self.model}.{self.codename}"
+
+
+@dataclass
+class Group(Base):
+    name: str
+    permissions: Set[Permission] = field(default_factory=set)
+
+    def __post_init__(self):
+        self.permissions = set([Permission.from_str(p) for p in self.permissions])
+
+    def dump(self):
+        defaults = {f.name: f.default for f in fields(self) if f.default != MISSING}
+        data = {}
+        for k, v in asdict(self).items():
+            if k in defaults and v == defaults[k]:
+                continue
+            data[k] = v
+
+        if not data["permissions"]:
+            del data["permissions"]
+        else:
+            data["permissions"] = [p.dump() for p in sorted(data["permissions"])]
+        del data["name"]
+        return data if data else None
+
+
+@dataclass
+class User(Base):
+    username: str
+    last_name: str = ""
+    first_name: str = ""
+    email: str = ""
+    is_superuser: bool = False
+    is_staff: bool = False
+    is_active: bool = True
+    groups: Set[str] = field(default_factory=set)
+    permissions: Set[Permission] = field(default_factory=set)
+
+    def __post_init__(self):
+        self.groups = set(self.groups)
+        self.permissions = set([Permission.from_str(p) for p in self.permissions])
+
+    def diff(self, data: Dict[str, Any]) -> List[str]:
+        data = data.copy()
+        data["groups"] = set(data["groups"])
+        return super().diff(data)
+
+    def dump(self):
+        defaults = {f.name: f.default for f in fields(self) if f.default != MISSING}
+        data = {}
+        for k, v in asdict(self).items():
+            if k in defaults and v == defaults[k]:
+                continue
+            data[k] = v
+
+        if not data["groups"]:
+            del data["groups"]
+        else:
+            data["groups"] = sorted(data["groups"])
+        if not data["permissions"]:
+            del data["permissions"]
+        else:
+            data["permissions"] = [p.dump() for p in sorted(data["permissions"])]
+        del data["username"]
+        return data if data else None
+
+
 @dataclass
 class Worker(Base):
     hostname: str
@@ -179,8 +268,10 @@ class Worker(Base):
 
     def diff(self, data: Dict[str, Any]) -> List[str]:
         data = data.copy()
-        if data["description"] in ["", None]:
-            data["description"] = self.description
+        if data["description"] is None:
+            data["description"] = ""
+        if self.description is None:
+            self.description = ""
         return super().diff(data)
 
     def dump(self):
@@ -237,6 +328,8 @@ class Worker(Base):
 class Config:
     device_types: Dict[str, DeviceType]
     devices: Dict[str, Device]
+    groups: Dict[str, Group]
+    users: Dict[str, User]
     workers: Dict[str, Worker]
 
     def __post_init__(self):
@@ -244,6 +337,14 @@ class Config:
         self.device_types = {
             n: DeviceType(name=n, **(dt if dt is not None else {}))
             for n, dt in self.device_types.items()
+        }
+        self.groups = {
+            n: Group(name=n, **(grp if grp is not None else {}))
+            for n, grp in self.groups.items()
+        }
+        self.users = {
+            n: User(username=n, **(user if user is not None else {}))
+            for n, user in self.users.items()
         }
         self.workers = {
             h: Worker(hostname=h, **(w if w is not None else {}))
@@ -254,6 +355,8 @@ class Config:
         return {
             "device_types": {k: self.device_types[k].dump() for k in self.device_types},
             "devices": {k: self.devices[k].dump() for k in self.devices},
+            "groups": {k: self.groups[k].dump() for k in self.groups},
+            "users": {k: self.users[k].dump() for k in self.users},
             "workers": {k: self.workers[k].dump() for k in self.workers},
         }
 
@@ -292,10 +395,117 @@ def help_string():
 
 def handle_apply(proxy, options, config):
     if not options.resources:
-        options.resources = ["devices", "device-types", "workers"]
+        options.resources = ["devices", "device-types", "groups", "users", "workers"]
 
     lab = Config(**ruamel.yaml.safe_load(options.config.read_text(encoding="utf-8")))
     base = (options.config / ".." / options.config.stem).resolve()
+
+    print(f"{colors.cyan}> groups{colors.reset}")
+    if "groups" not in options.resources:
+        print(f"  {colors.yellow}-> SKIP{colors.reset}")
+    elif config["version"] >= (2023, 3):
+        groups = proxy.auth.groups.list()
+        for group in lab.groups.values():
+            if group.name in groups:
+                print(f"  {colors.green}* {group.name}{colors.reset}")
+            else:
+                print(f"  {colors.yellow}* {group.name}{colors.reset}")
+                if not options.dry_run:
+                    proxy.auth.groups.add(group.name)
+
+            data = proxy.auth.groups.show(group.name)
+            data["permissions"] = set(
+                [Permission.from_str(p) for p in data["permissions"]]
+            )
+            diff = group.diff(data)
+            if "permissions" in diff:
+                print(f"    {colors.yellow}-> permissions{colors.reset}")
+                missing = group.permissions.difference(set(data["permissions"]))
+                for perm in missing:
+                    print(f"      {colors.green}+ {perm}{colors.reset}")
+                    if not options.dry_run:
+                        proxy.auth.groups.perms.add(
+                            group.name, perm.app, perm.model, perm.codename
+                        )
+                missing = set(data["permissions"]).difference(group.permissions)
+                for perm in missing:
+                    print(f"      {colors.red}- {perm}{colors.reset}")
+                    if not options.dry_run:
+                        proxy.auth.groups.perms.delete(
+                            group.name, perm.app, perm.model, perm.codename
+                        )
+
+    print(f"{colors.cyan}> users{colors.reset}")
+    if "users" not in options.resources:
+        print(f"  {colors.yellow}-> SKIP{colors.reset}")
+    elif config["version"] >= (2023, 3):
+        users = [user["username"] for user in proxy.auth.users.list()]
+        for user in lab.users.values():
+            if user.username in users:
+                print(f"  {colors.green}* {user.username}{colors.reset}")
+            else:
+                print(f"  {colors.yellow}* {user.username}{colors.reset}")
+                if not options.dry_run:
+                    proxy.auth.users.add(
+                        user.username,
+                        user.first_name or None,
+                        user.last_name or None,
+                        user.email or None,
+                        user.is_active,
+                        user.is_staff,
+                        user.is_superuser,
+                    )
+
+            data = proxy.auth.users.show(user.username)
+            data["permissions"] = set(
+                [Permission.from_str(p) for p in data["permissions"]]
+            )
+            diff = user.diff(data)
+            for name in (n for n in diff if n not in ["groups", "permissions"]):
+                print(
+                    f"    {colors.yellow}-> {name}: '{data[name]}' => '{getattr(user, name)}'{colors.reset}"
+                )
+
+            if diff:
+                if not options.dry_run:
+                    proxy.auth.users.update(
+                        user.username,
+                        user.first_name if "first_name" in diff else None,
+                        user.last_name if "last_name" in diff else None,
+                        user.email if "email" in diff else None,
+                        user.is_active if "is_active" in diff else None,
+                        user.is_staff if "is_staff" in diff else None,
+                        user.is_superuser if "is_superuser" in diff else None,
+                    )
+                if "groups" in diff:
+                    print(f"    {colors.yellow}-> groups{colors.reset}")
+                    missing = user.groups.difference(set(data["groups"]))
+                    for grp in missing:
+                        print(f"      {colors.green}+ {grp}{colors.reset}")
+                        if not options.dry_run:
+                            proxy.auth.users.groups.add(user.username, grp)
+                    missing = set(data["groups"]).difference(user.groups)
+                    for grp in missing:
+                        print(f"      {colors.red}- {grp}{colors.reset}")
+                        if not options.dry_run:
+                            proxy.auth.users.groups.delete(user.username, grp)
+
+                if "permissions" in diff:
+                    print(f"    {colors.yellow}-> permissions{colors.reset}")
+                    missing = user.permissions.difference(set(data["permissions"]))
+                    for perm in missing:
+                        print(f"      {colors.green}+ {perm}{colors.reset}")
+                        if not options.dry_run:
+                            proxy.auth.users.perms.add(
+                                user.username, perm.app, perm.model, perm.codename
+                            )
+                    missing = set(data["permissions"]).difference(user.permissions)
+                    for perm in missing:
+                        print(f"      {colors.red}- {perm}{colors.reset}")
+                        if not options.dry_run:
+                            proxy.auth.users.perms.delete(
+                                user.username, perm.app, perm.model, perm.codename
+                            )
 
     print(f"{colors.cyan}> device-types{colors.reset}")
     if "device-types" not in options.resources:
@@ -307,14 +517,24 @@ def handle_apply(proxy, options, config):
                 print(f"  {colors.green}* {dt.name}{colors.reset}")
             else:
                 print(f"  {colors.yellow}* {dt.name}{colors.reset}")
-                raise NotImplementedError("Unable to create the device-type")
+                if not options.dry_run:
+                    proxy.scheduler.device_types.add(
+                        dt.name,
+                        dt.description or None,
+                        dt.display or True,
+                        # owners_only is deprecated.
+                        None,
+                        dt.health_frequency or 24,
+                        dt.health_denominator or "hours",
+                    )
             data = proxy.scheduler.device_types.show(dt.name)
             diff = dt.diff(data)
-            for name in (n for n in diff if n != "aliases"):
-                print(
-                    f"    {colors.yellow}-> {name}: '{data[name]}' => '{getattr(dt, name)}'{colors.reset}"
-                )
-            if diff:
+            dt_diff = [n for n in diff if n != "aliases"]
+            if dt_diff:
+                for name in dt_diff:
+                    print(
+                        f"    {colors.yellow}-> {name}: '{data[name]}' => '{getattr(dt, name)}'{colors.reset}"
+                    )
                 if not options.dry_run:
                     proxy.scheduler.device_types.update(
                         dt.name,
@@ -325,18 +545,18 @@ def handle_apply(proxy, options, config):
                         dt.health_denominator if "health_denominator" in diff else None,
                         dt.health_disabled if "health_disabled" in diff else None,
                     )
-                if "aliases" in diff:
-                    print(f"    {colors.yellow}-> aliases{colors.reset}")
-                    missing = dt.aliases.difference(set(data["aliases"]))
-                    for alias in missing:
-                        print(f"      {colors.green}+ {alias}{colors.reset}")
-                        if not options.dry_run:
-                            proxy.scheduler.device_types.aliases.add(dt.name, alias)
-                    missing = set(data["aliases"]).difference(dt.aliases)
-                    for alias in missing:
-                        print(f"      {colors.red}- {alias}{colors.reset}")
-                        if not options.dry_run:
-                            proxy.scheduler.device_types.aliases.delete(dt.name, alias)
+            if "aliases" in diff:
+                print(f"    {colors.yellow}-> aliases{colors.reset}")
+                missing = dt.aliases.difference(set(data["aliases"]))
+                for alias in missing:
+                    print(f"      {colors.green}+ {alias}{colors.reset}")
+                    if not options.dry_run:
+                        proxy.scheduler.device_types.aliases.add(dt.name, alias)
+                missing = set(data["aliases"]).difference(dt.aliases)
+                for alias in missing:
+                    print(f"      {colors.red}- {alias}{colors.reset}")
+                    if not options.dry_run:
+                        proxy.scheduler.device_types.aliases.delete(dt.name, alias)
 
             try:
                 hc = str(proxy.scheduler.device_types.get_health_check(dt.name))
@@ -463,11 +683,12 @@ def handle_apply(proxy, options, config):
                     )
             data = proxy.scheduler.devices.show(device.hostname)
             diff = device.diff(data)
-            for name in (n for n in diff if n != "tags"):
-                print(
-                    f"    {colors.yellow}-> {name}: '{data[name]}' => '{getattr(device, name)}'{colors.reset}"
-                )
-            if diff:
+            device_diff = [n for n in diff if n != "tags"]
+            if device_diff:
+                for name in device_diff:
+                    print(
+                        f"    {colors.yellow}-> {name}: '{data[name]}' => '{getattr(device, name)}'{colors.reset}"
+                    )
                 if not options.dry_run:
                     proxy.scheduler.devices.update(
                         device.hostname,
@@ -479,18 +700,18 @@ def handle_apply(proxy, options, config):
                         device.description if "description" in diff else None,
                         device.device_type if "device_type" in diff else None,
                     )
-                if "tags" in diff:
-                    print(f"    {colors.yellow}-> tags{colors.reset}")
-                    missing = device.tags.difference(set(data["tags"]))
-                    for tag in missing:
-                        print(f"      {colors.green}+ {tag}{colors.reset}")
-                        if not options.dry_run:
-                            proxy.scheduler.devices.tags.add(device.hostname, tag)
-                    missing = set(data["tags"]).difference(device.tags)
-                    for tag in missing:
-                        print(f"      {colors.red}- {tag}{colors.reset}")
-                        if not options.dry_run:
-                            proxy.scheduler.devices.tags.delete(device.hostname, tag)
+            if "tags" in diff:
+                print(f"    {colors.yellow}-> tags{colors.reset}")
+                missing = device.tags.difference(set(data["tags"]))
+                for tag in missing:
+                    print(f"      {colors.green}+ {tag}{colors.reset}")
+                    if not options.dry_run:
+                        proxy.scheduler.devices.tags.add(device.hostname, tag)
+                missing = set(data["tags"]).difference(device.tags)
+                for tag in missing:
+                    print(f"      {colors.red}- {tag}{colors.reset}")
+                    if not options.dry_run:
+                        proxy.scheduler.devices.tags.delete(device.hostname, tag)
 
             try:
                 ddict = str(proxy.scheduler.devices.get_dictionary(device.hostname))
@@ -507,10 +728,29 @@ def handle_apply(proxy, options, config):
                         device.hostname, device.get_dict(base)
                     )
 
+    return 0
+
 
 def handle_import(proxy, options, config):
-    lab = Config({}, {}, {})
+    lab = Config({}, {}, {}, {}, {})
     base = (options.config / ".." / options.config.stem).resolve()
+
+    if config["version"] >= (2023, 3):
+        print(f"{colors.cyan}> groups{colors.reset}")
+        groups = [grp for grp in proxy.auth.groups.list()]
+        for grp in groups:
+            print(f"  {colors.green}* {grp}{colors.reset}")
+            data = proxy.auth.groups.show(grp)
+            lab.groups[grp] = Group.new(
+                name=data["name"], permissions=data["permissions"]
+            )
+
+        print(f"{colors.cyan}> users{colors.reset}")
+        users = [user["username"] for user in proxy.auth.users.list()]
+        for user in users:
+            print(f"  {colors.green}* {user}{colors.reset}")
+            data = proxy.auth.users.show(user)
+            lab.users[user] = User.new(**data)
 
     print(f"{colors.cyan}> device-types{colors.reset}")
     device_types = [dt["name"] for dt in proxy.scheduler.device_types.list(False)]
