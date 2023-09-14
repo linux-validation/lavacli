@@ -646,12 +646,16 @@ def handle_apply(proxy, options, config):
                             group.name, perm.app, perm.model, perm.codename
                         )
                 missing = set(data["permissions"]).difference(group.permissions)
-                for perm in missing:
-                    print(f"      {colors.red}- {perm}{colors.reset}")
-                    if not options.dry_run:
-                        proxy.auth.groups.perms.delete(
-                            group.name, perm.app, perm.model, perm.codename
-                        )
+                if missing:
+                    if options.delete:
+                        for perm in missing:
+                            print(f"      {colors.red}- {perm}{colors.reset}")
+                            if not options.dry_run:
+                                proxy.auth.groups.perms.delete(
+                                    group.name, perm.app, perm.model, perm.codename
+                                )
+                    else:
+                        print(f"       {colors.yellow}SKIP delete{colors.reset}")
 
         if options.delete:
             for group in groups:
@@ -726,12 +730,16 @@ def handle_apply(proxy, options, config):
                             user.username, perm.app, perm.model, perm.codename
                         )
                 missing = set(data["permissions"]).difference(user.permissions)
-                for perm in missing:
-                    print(f"      {colors.red}- {perm}{colors.reset}")
-                    if not options.dry_run:
-                        proxy.auth.users.perms.delete(
-                            user.username, perm.app, perm.model, perm.codename
-                        )
+                if missing:
+                    if options.delete:
+                        for perm in missing:
+                            print(f"      {colors.red}- {perm}{colors.reset}")
+                            if not options.dry_run:
+                                proxy.auth.users.perms.delete(
+                                    user.username, perm.app, perm.model, perm.codename
+                                )
+                    else:
+                        print(f"       {colors.yellow}SKIP delete{colors.reset}")
 
         if options.delete:
             for user in users:
@@ -814,12 +822,16 @@ def handle_apply(proxy, options, config):
                     missing = sorted(
                         set(data["permissions"]).difference(dt.permissions)
                     )
-                    for perm in missing:
-                        print(f"      {colors.red}- {perm}{colors.reset}")
-                        if not options.dry_run:
-                            proxy.scheduler.device_types.perms_delete(
-                                dt.name, perm.group, perm.name
-                            )
+                    if missing:
+                        if options.delete:
+                            for perm in missing:
+                                print(f"      {colors.red}- {perm}{colors.reset}")
+                                if not options.dry_run:
+                                    proxy.scheduler.device_types.perms_delete(
+                                        dt.name, perm.group, perm.name
+                                    )
+                        else:
+                            print(f"        {colors.yellow}SKIP delete{colors.reset}")
 
             try:
                 hc = str(proxy.scheduler.device_types.get_health_check(dt.name))
@@ -1030,12 +1042,16 @@ def handle_apply(proxy, options, config):
                     missing = sorted(
                         set(data["permissions"]).difference(device.permissions)
                     )
-                    for perm in missing:
-                        print(f"      {colors.red}- {perm}{colors.reset}")
-                        if not options.dry_run:
-                            proxy.scheduler.devices.perms_delete(
-                                device.hostname, perm.group, perm.name
-                            )
+                    if missing:
+                        if options.delete:
+                            for perm in missing:
+                                print(f"      {colors.red}- {perm}{colors.reset}")
+                                if not options.dry_run:
+                                    proxy.scheduler.devices.perms_delete(
+                                        device.hostname, perm.group, perm.name
+                                    )
+                        else:
+                            print(f"       {colors.yellow} SKIP delete{colors.reset}")
 
             try:
                 ddict = str(proxy.scheduler.devices.get_dictionary(device.hostname))

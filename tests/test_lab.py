@@ -2076,7 +2076,15 @@ def test_lab_apply_groups_perms_delete(
     monkeypatch.setattr(
         sys,
         "argv",
-        ["lavacli", "lab", "apply", "--resource", "groups", str(config_file)],
+        [
+            "lavacli",
+            "lab",
+            "apply",
+            "--resource",
+            "groups",
+            "--delete",
+            str(config_file),
+        ],
     )
     monkeypatch.setattr(
         xmlrpc.client.ServerProxy,
@@ -2096,6 +2104,57 @@ def test_lab_apply_groups_perms_delete(
     with open(config_file, "w") as f:
         yaml.dump(data, f)
     expected_out = "\x1b[36m> groups\x1b[0m\n  \x1b[32m* group1\x1b[0m\n    \x1b[33m-> permissions\x1b[0m\n      \x1b[91m- auth.user.add_user\x1b[0m\n  \x1b[32m* group2\x1b[0m\n\x1b[36m> users\x1b[0m\n  \x1b[33m-> SKIP\x1b[0m\n\x1b[36m> device-types\x1b[0m\n  \x1b[33m-> SKIP\x1b[0m\n\x1b[36m> workers\x1b[0m\n  \x1b[33m-> SKIP\x1b[0m\n\x1b[36m> devices\x1b[0m\n  \x1b[33m-> SKIP\x1b[0m\n"
+
+    assert main() == 0
+    out, err = capsys.readouterr()
+    assert out == expected_out
+    assert err == ""
+
+
+def test_lab_apply_groups_perms_delete_skip(
+    setup, monkeypatch, capsys, config_file, config_def, mock_get, mock_post
+):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "lavacli",
+            "lab",
+            "apply",
+            "--resource",
+            "groups",
+            str(config_file),
+        ],
+    )
+    monkeypatch.setattr(
+        xmlrpc.client.ServerProxy,
+        "data",
+        [
+            mock_get.system_version_2023_3,
+            mock_get.auth_groups_list,
+            mock_get.auth_groups_show_group1,
+            mock_get.auth_groups_show_group2,
+        ],
+    )
+
+    yaml = ruamel.yaml.YAML(typ="safe")
+    data = yaml.load(config_def)
+    data["groups"]["group1"]["permissions"].pop()
+    with open(config_file, "w") as f:
+        yaml.dump(data, f)
+    expected_out = """\x1b[36m> groups\x1b[0m
+  \x1b[32m* group1\x1b[0m
+    \x1b[33m-> permissions\x1b[0m
+       \x1b[33mSKIP delete\x1b[0m
+  \x1b[32m* group2\x1b[0m
+\x1b[36m> users\x1b[0m
+  \x1b[33m-> SKIP\x1b[0m
+\x1b[36m> device-types\x1b[0m
+  \x1b[33m-> SKIP\x1b[0m
+\x1b[36m> workers\x1b[0m
+  \x1b[33m-> SKIP\x1b[0m
+\x1b[36m> devices\x1b[0m
+  \x1b[33m-> SKIP\x1b[0m\n"""
 
     assert main() == 0
     out, err = capsys.readouterr()
@@ -2409,7 +2468,15 @@ def test_lab_apply_users_perms_delete(
     monkeypatch.setattr(
         sys,
         "argv",
-        ["lavacli", "lab", "apply", "--resource", "users", str(config_file)],
+        [
+            "lavacli",
+            "lab",
+            "apply",
+            "--resource",
+            "users",
+            "--delete",
+            str(config_file),
+        ],
     )
     monkeypatch.setattr(
         xmlrpc.client.ServerProxy,
@@ -2429,6 +2496,50 @@ def test_lab_apply_users_perms_delete(
     with open(config_file, "w") as f:
         yaml.dump(data, f)
     expected_out = "\x1b[36m> groups\x1b[0m\n  \x1b[33m-> SKIP\x1b[0m\n\x1b[36m> users\x1b[0m\n  \x1b[32m* user1\x1b[0m\n    \x1b[33m-> permissions\x1b[0m\n      \x1b[91m- lava_scheduler_app.device.add_device\x1b[0m\n  \x1b[32m* user2\x1b[0m\n\x1b[36m> device-types\x1b[0m\n  \x1b[33m-> SKIP\x1b[0m\n\x1b[36m> workers\x1b[0m\n  \x1b[33m-> SKIP\x1b[0m\n\x1b[36m> devices\x1b[0m\n  \x1b[33m-> SKIP\x1b[0m\n"
+
+    assert main() == 0
+    out, err = capsys.readouterr()
+    assert out == expected_out
+    assert err == ""
+
+
+def test_lab_apply_users_perms_delete_skip(
+    setup, monkeypatch, capsys, config_file, config_def, mock_get, mock_post
+):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["lavacli", "lab", "apply", "--resource", "users", str(config_file)],
+    )
+    monkeypatch.setattr(
+        xmlrpc.client.ServerProxy,
+        "data",
+        [
+            mock_get.system_version_2023_3,
+            mock_get.auth_users_list,
+            mock_get.auth_users_show_user1,
+            mock_get.auth_users_show_user2,
+        ],
+    )
+
+    yaml = ruamel.yaml.YAML(typ="safe")
+    data = yaml.load(config_def)
+    data["users"]["user1"]["permissions"].pop()
+    with open(config_file, "w") as f:
+        yaml.dump(data, f)
+    expected_out = """\x1b[36m> groups\x1b[0m
+  \x1b[33m-> SKIP\x1b[0m
+\x1b[36m> users\x1b[0m
+  \x1b[32m* user1\x1b[0m
+    \x1b[33m-> permissions\x1b[0m
+       \x1b[33mSKIP delete\x1b[0m
+  \x1b[32m* user2\x1b[0m
+\x1b[36m> device-types\x1b[0m
+  \x1b[33m-> SKIP\x1b[0m
+\x1b[36m> workers\x1b[0m
+  \x1b[33m-> SKIP\x1b[0m
+\x1b[36m> devices\x1b[0m
+  \x1b[33m-> SKIP\x1b[0m\n"""
 
     assert main() == 0
     out, err = capsys.readouterr()
@@ -2863,6 +2974,7 @@ def test_lab_apply_dt_perms_delete(
             "device-types",
             "--resources",
             "groups",
+            "--delete",
             str(config_file),
         ],
     )
@@ -2898,6 +3010,67 @@ def test_lab_apply_dt_perms_delete(
     assert err == ""
 
 
+def test_lab_apply_dt_perms_delete_skip(
+    setup, monkeypatch, capsys, config_file, config_def, mock_get, mock_post, dt_hc
+):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "lavacli",
+            "lab",
+            "apply",
+            "--resource",
+            "device-types",
+            "--resources",
+            "groups",
+            str(config_file),
+        ],
+    )
+    monkeypatch.setattr(
+        xmlrpc.client.ServerProxy,
+        "data",
+        [
+            mock_get.system_version_2023_3,
+            mock_get.auth_groups_list,
+            mock_get.auth_groups_show_group1,
+            mock_get.auth_groups_show_group2,
+            mock_get.scheduler_device_types_list,
+            mock_get.scheduler_device_types_show_docker,
+            mock_get.scheduler_device_types_get_health_check_docker,
+            mock_get.scheduler_device_types_show_qemu,
+            mock_get.scheduler_device_types_get_health_check_qemu,
+        ],
+    )
+
+    yaml = ruamel.yaml.YAML(typ="safe")
+    data = yaml.load(config_def)
+    if data["device_types"]["docker"] is None:
+        data["device_types"]["docker"] = {}
+    del data["device_types"]["docker"]["permissions"]
+    with open(config_file, "w") as f:
+        yaml.dump(data, f)
+    expected_out = """\x1b[36m> groups\x1b[0m
+  \x1b[32m* group1\x1b[0m
+  \x1b[32m* group2\x1b[0m
+\x1b[36m> users\x1b[0m
+  \x1b[33m-> SKIP\x1b[0m
+\x1b[36m> device-types\x1b[0m
+  \x1b[32m* docker\x1b[0m
+    \x1b[33m->  permission               group\x1b[0m
+        \x1b[33mSKIP delete\x1b[0m
+  \x1b[32m* qemu\x1b[0m
+\x1b[36m> workers\x1b[0m
+  \x1b[33m-> SKIP\x1b[0m
+\x1b[36m> devices\x1b[0m
+  \x1b[33m-> SKIP\x1b[0m\n"""
+
+    assert main() == 0
+    out, err = capsys.readouterr()
+    assert out == expected_out
+    assert err == ""
+
+
 def test_lab_apply_dt_perms_update(
     setup, monkeypatch, capsys, config_file, config_def, mock_get, mock_post, dt_hc
 ):
@@ -2912,6 +3085,7 @@ def test_lab_apply_dt_perms_update(
             "device-types",
             "--resources",
             "groups",
+            "--delete",
             str(config_file),
         ],
     )
@@ -2943,6 +3117,71 @@ def test_lab_apply_dt_perms_update(
     with open(config_file, "w") as f:
         yaml.dump(data, f)
     expected_out = "\x1b[36m> groups\x1b[0m\n  \x1b[32m* group1\x1b[0m\n  \x1b[32m* group2\x1b[0m\n\x1b[36m> users\x1b[0m\n  \x1b[33m-> SKIP\x1b[0m\n\x1b[36m> device-types\x1b[0m\n  \x1b[32m* docker\x1b[0m\n    \x1b[33m->  permission               group\x1b[0m\n      \x1b[32m+ view_devicetype          group1\x1b[0m\n      \x1b[91m- change_devicetype        group1\x1b[0m\n  \x1b[32m* qemu\x1b[0m\n\x1b[36m> workers\x1b[0m\n  \x1b[33m-> SKIP\x1b[0m\n\x1b[36m> devices\x1b[0m\n  \x1b[33m-> SKIP\x1b[0m\n"
+
+    assert main() == 0
+    out, err = capsys.readouterr()
+    assert out == expected_out
+    assert err == ""
+
+
+def test_lab_apply_dt_perms_update_skip_delete(
+    setup, monkeypatch, capsys, config_file, config_def, mock_get, mock_post, dt_hc
+):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "lavacli",
+            "lab",
+            "apply",
+            "--resource",
+            "device-types",
+            "--resources",
+            "groups",
+            str(config_file),
+        ],
+    )
+    monkeypatch.setattr(
+        xmlrpc.client.ServerProxy,
+        "data",
+        [
+            mock_get.system_version_2023_3,
+            mock_get.auth_groups_list,
+            mock_get.auth_groups_show_group1,
+            mock_get.auth_groups_show_group2,
+            mock_get.scheduler_device_types_list,
+            mock_get.scheduler_device_types_show_docker,
+            mock_post.scheduler_device_types_perms_add_docker,
+            mock_get.scheduler_device_types_get_health_check_docker,
+            mock_get.scheduler_device_types_show_qemu,
+            mock_get.scheduler_device_types_get_health_check_qemu,
+        ],
+    )
+
+    yaml = ruamel.yaml.YAML(typ="safe")
+    data = yaml.load(config_def)
+    if data["device_types"]["docker"] is None:
+        data["device_types"]["docker"] = {}
+    data["device_types"]["docker"]["permissions"] = [
+        {"name": "view_devicetype", "group": "group1"},
+    ]
+    with open(config_file, "w") as f:
+        yaml.dump(data, f)
+    expected_out = """\x1b[36m> groups\x1b[0m
+  \x1b[32m* group1\x1b[0m
+  \x1b[32m* group2\x1b[0m
+\x1b[36m> users\x1b[0m
+  \x1b[33m-> SKIP\x1b[0m
+\x1b[36m> device-types\x1b[0m
+  \x1b[32m* docker\x1b[0m
+    \x1b[33m->  permission               group\x1b[0m
+      \x1b[32m+ view_devicetype          group1\x1b[0m
+        \x1b[33mSKIP delete\x1b[0m
+  \x1b[32m* qemu\x1b[0m
+\x1b[36m> workers\x1b[0m
+  \x1b[33m-> SKIP\x1b[0m
+\x1b[36m> devices\x1b[0m
+  \x1b[33m-> SKIP\x1b[0m\n"""
 
     assert main() == 0
     out, err = capsys.readouterr()
@@ -3852,6 +4091,7 @@ def test_lab_apply_devices_perms_delete(
             "devices",
             "--resources",
             "groups",
+            "--delete",
             str(config_file),
         ],
     )
@@ -3891,6 +4131,80 @@ def test_lab_apply_devices_perms_delete(
     assert err == ""
 
 
+def test_lab_apply_devices_perms_delete_skip(
+    setup,
+    monkeypatch,
+    capsys,
+    config_file,
+    config_def,
+    mock_get,
+    mock_post,
+    device_dict,
+):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "lavacli",
+            "lab",
+            "apply",
+            "--resource",
+            "devices",
+            "--resources",
+            "groups",
+            str(config_file),
+        ],
+    )
+    monkeypatch.setattr(
+        xmlrpc.client.ServerProxy,
+        "data",
+        [
+            mock_get.system_version_2023_3,
+            mock_get.auth_groups_list,
+            mock_get.auth_groups_show_group1,
+            mock_get.auth_groups_show_group2,
+            mock_get.scheduler_devices_list,
+            mock_get.scheduler_devices_show_docker_01,
+            mock_get.scheduler_devices_get_dictionary_docker_01,
+            mock_get.scheduler_devices_show_docker_02,
+            mock_get.scheduler_devices_get_dictionary_docker_02,
+            mock_get.scheduler_devices_show_qemu_01,
+            mock_get.scheduler_devices_get_dictionary_qemu_01,
+            mock_get.scheduler_devices_show_qemu_02,
+            mock_get.scheduler_devices_get_dictionary_qemu_02,
+        ],
+    )
+
+    yaml = ruamel.yaml.YAML(typ="safe")
+    data = yaml.load(config_def)
+    if data["devices"]["docker-01"] is None:
+        data["devices"]["docker-01"] = {}
+    del data["devices"]["docker-01"]["permissions"]
+    with open(config_file, "w") as f:
+        yaml.dump(data, f)
+    expected_out = """\x1b[36m> groups\x1b[0m
+  \x1b[32m* group1\x1b[0m
+  \x1b[32m* group2\x1b[0m
+\x1b[36m> users\x1b[0m
+  \x1b[33m-> SKIP\x1b[0m
+\x1b[36m> device-types\x1b[0m
+  \x1b[33m-> SKIP\x1b[0m
+\x1b[36m> workers\x1b[0m
+  \x1b[33m-> SKIP\x1b[0m
+\x1b[36m> devices\x1b[0m
+  \x1b[32m* docker-01\x1b[0m
+    \x1b[33m->  permission               group\x1b[0m
+       \x1b[33m SKIP delete\x1b[0m
+  \x1b[32m* docker-02\x1b[0m
+  \x1b[32m* qemu-01\x1b[0m
+  \x1b[32m* qemu-02\x1b[0m\n"""
+
+    assert main() == 0
+    out, err = capsys.readouterr()
+    assert out == expected_out
+    assert err == ""
+
+
 def test_lab_apply_devices_perms_update(
     setup,
     monkeypatch,
@@ -3912,6 +4226,7 @@ def test_lab_apply_devices_perms_update(
             "devices",
             "--resources",
             "groups",
+            "--delete",
             str(config_file),
         ],
     )
@@ -3947,6 +4262,84 @@ def test_lab_apply_devices_perms_update(
     with open(config_file, "w") as f:
         yaml.dump(data, f)
     expected_out = "\x1b[36m> groups\x1b[0m\n  \x1b[32m* group1\x1b[0m\n  \x1b[32m* group2\x1b[0m\n\x1b[36m> users\x1b[0m\n  \x1b[33m-> SKIP\x1b[0m\n\x1b[36m> device-types\x1b[0m\n  \x1b[33m-> SKIP\x1b[0m\n\x1b[36m> workers\x1b[0m\n  \x1b[33m-> SKIP\x1b[0m\n\x1b[36m> devices\x1b[0m\n  \x1b[32m* docker-01\x1b[0m\n    \x1b[33m->  permission               group\x1b[0m\n      \x1b[32m+ view_devicetype          group1\x1b[0m\n      \x1b[91m- change_devicetype        group1\x1b[0m\n  \x1b[32m* docker-02\x1b[0m\n  \x1b[32m* qemu-01\x1b[0m\n  \x1b[32m* qemu-02\x1b[0m\n"
+
+    assert main() == 0
+    out, err = capsys.readouterr()
+    assert out == expected_out
+    assert err == ""
+
+
+def test_lab_apply_devices_perms_update_skip_delete(
+    setup,
+    monkeypatch,
+    capsys,
+    config_file,
+    config_def,
+    mock_get,
+    mock_post,
+    device_dict,
+):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "lavacli",
+            "lab",
+            "apply",
+            "--resource",
+            "devices",
+            "--resources",
+            "groups",
+            str(config_file),
+        ],
+    )
+    monkeypatch.setattr(
+        xmlrpc.client.ServerProxy,
+        "data",
+        [
+            mock_get.system_version_2023_3,
+            mock_get.auth_groups_list,
+            mock_get.auth_groups_show_group1,
+            mock_get.auth_groups_show_group2,
+            mock_get.scheduler_devices_list,
+            mock_get.scheduler_devices_show_docker_01,
+            mock_post.scheduler_devices_perms_add_docker_01,
+            mock_get.scheduler_devices_get_dictionary_docker_01,
+            mock_get.scheduler_devices_show_docker_02,
+            mock_get.scheduler_devices_get_dictionary_docker_02,
+            mock_get.scheduler_devices_show_qemu_01,
+            mock_get.scheduler_devices_get_dictionary_qemu_01,
+            mock_get.scheduler_devices_show_qemu_02,
+            mock_get.scheduler_devices_get_dictionary_qemu_02,
+        ],
+    )
+
+    yaml = ruamel.yaml.YAML(typ="safe")
+    data = yaml.load(config_def)
+    if data["devices"]["docker-01"] is None:
+        data["devices"]["docker-01"] = {}
+    data["devices"]["docker-01"]["permissions"] = [
+        {"name": "view_devicetype", "group": "group1"},
+    ]
+    with open(config_file, "w") as f:
+        yaml.dump(data, f)
+    expected_out = """\x1b[36m> groups\x1b[0m
+  \x1b[32m* group1\x1b[0m
+  \x1b[32m* group2\x1b[0m
+\x1b[36m> users\x1b[0m
+  \x1b[33m-> SKIP\x1b[0m
+\x1b[36m> device-types\x1b[0m
+  \x1b[33m-> SKIP\x1b[0m
+\x1b[36m> workers\x1b[0m
+  \x1b[33m-> SKIP\x1b[0m
+\x1b[36m> devices\x1b[0m
+  \x1b[32m* docker-01\x1b[0m
+    \x1b[33m->  permission               group\x1b[0m
+      \x1b[32m+ view_devicetype          group1\x1b[0m
+       \x1b[33m SKIP delete\x1b[0m
+  \x1b[32m* docker-02\x1b[0m
+  \x1b[32m* qemu-01\x1b[0m
+  \x1b[32m* qemu-02\x1b[0m\n"""
 
     assert main() == 0
     out, err = capsys.readouterr()
